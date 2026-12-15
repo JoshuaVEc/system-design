@@ -57,11 +57,15 @@ jobs:
       - name: Bajar el codigo del commit
         uses: actions/checkout@v4
 
+      - name: Preparar nombre de imagen en minusculas
+        id: imagen
+        run: echo "tag=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/reservau:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
       - name: Construir imagen Docker
-        run: docker build -t ghcr.io/${{ github.repository_owner }}/reservau:${{ github.sha }} psets/pset-03/implementacion
+        run: docker build -t ${{ steps.imagen.outputs.tag }} psets/pset-03/implementacion
 
       - name: Probar imagen con docker run
-        run: docker run --rm ghcr.io/${{ github.repository_owner }}/reservau:${{ github.sha }}
+        run: docker run --rm ${{ steps.imagen.outputs.tag }}
 
       - name: Iniciar sesion en GitHub Container Registry
         uses: docker/login-action@v3
@@ -71,4 +75,4 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publicar imagen en GHCR
-        run: docker push ghcr.io/${{ github.repository_owner }}/reservau:${{ github.sha }}
+        run: docker push ${{ steps.imagen.outputs.tag }}
