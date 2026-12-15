@@ -1,0 +1,74 @@
+name: ReservaU CI/CD
+
+on:
+  push:
+    paths:
+      - "psets/pset-03/implementacion/**"
+      - ".github/workflows/reservau.yml"
+  pull_request:
+    paths:
+      - "psets/pset-03/implementacion/**"
+      - ".github/workflows/reservau.yml"
+
+jobs:
+  rapidas:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: psets/pset-03/implementacion
+    steps:
+      - name: Bajar el codigo del commit
+        uses: actions/checkout@v4
+
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verificar compilacion de modulos
+        run: python -m compileall -q .
+
+  simulacion:
+    needs: rapidas
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: psets/pset-03/implementacion
+    steps:
+      - name: Bajar el codigo del commit
+        uses: actions/checkout@v4
+
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ejecutar simulacion completa
+        run: python simulacion.py
+
+  entrega:
+    needs: simulacion
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Bajar el codigo del commit
+        uses: actions/checkout@v4
+
+      - name: Construir imagen Docker
+        run: docker build -t ghcr.io/${{ github.repository_owner }}/reservau:${{ github.sha }} psets/pset-03/implementacion
+
+      - name: Probar imagen con docker run
+        run: docker run --rm ghcr.io/${{ github.repository_owner }}/reservau:${{ github.sha }}
+
+      - name: Iniciar sesion en GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagen en GHCR
+        run: docker push ghcr.io/${{ github.repository_owner }}/reservau:${{ github.sha }}
